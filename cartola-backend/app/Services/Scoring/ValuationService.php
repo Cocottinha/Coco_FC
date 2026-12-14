@@ -83,6 +83,65 @@ class ValuationService
             }
         });
     }
+    /**
+     * Recalcula a valorização de um único atleta e ajusta o patrimônio dos times
+     * caso o Admin edite os scouts de uma rodada que já foi encerrada.
+     */
+    public function recalculateSinglePlayerValuation(Round $round, Player $player): void
+    {
+        $status = $round->status instanceof \BackedEnum ? $round->status->value : $round->status;
+        if ($status !== 'encerrada') {
+            return;
+        }
+
+        DB::transaction(function () use ($round, $player) {
+            $stat = PlayerRoundStat::where('round_id', $round->id)
+                ->where('player_id', $player->id)
+                ->first();
+
+            // Usa previous_price como base para não somar valorização duplicada
+            $basePrice = (float) ($player->previous_price ?? $player->price);
+            $oldPriceAfterRound = (float) $player->price;
+
+            if ($stat && $stat->played) {
+                $expectedPoints = $basePrice * 0.45;
+                $diff = (float) $stat->points - $expectedPoints;
+                $delta = round($diff * 0.18, 2);
+                $newPrice = max(1.00, round($basePrice + $delta, 2));
+            } else {
+                // Se foi marcado como não jogou, volta ao preço base anterior à rodada
+                $newPrice = $basePrice;
+            }
+
+            $priceCorrection = round($newPrice - $oldPriceAfterRound, 2);
+
+            $player->update([
+                'previous_price' => $basePrice,
+                'price' => $newPrice,
+            ]);
+
+            if ($priceCorrection === 0.0) {
+                return;
+            }
+
+            // Ajusta apenas a diferença de patrimônio nos times que escalaram esse atleta na rodada
+            $lineups = Lineup::with('fantasyTeam')
+                ->where('round_id', $round->id)
+                ->whereHas('players', fn ($q) => $q->where('players.id', $player->id))
+                ->get();
+
+            foreach ($lineups as $lineup) {
+                $team = $lineup->fantasyTeam;
+                if (! $team) {
+                    continue;
+                }
+
+                $team->update([
+                    'patrimony' => max(10.00, round((float) $team->patrimony + $priceCorrection, 2)),
+                ]);
+            }
+        });
+    }
     public function applyBenchSubstitutions(Round $round): void
 {
     $lineups = \App\Models\Lineup::with('players')->where('round_id', $round->id)->get();

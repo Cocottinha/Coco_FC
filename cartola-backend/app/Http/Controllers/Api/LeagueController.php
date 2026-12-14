@@ -189,13 +189,13 @@ class LeagueController extends Controller
                 'users.name',
             ])
             ->select([
-                'fantasy_teams.id as team_id',
-                'fantasy_teams.name as team_name',
-                DB::raw('MAX(fantasy_teams.badge_config::text) as badge_config'),
-                'fantasy_teams.patrimony',
-                'users.name as owner_name',
-                DB::raw('COALESCE(SUM(lineups.total_points), 0) as points'),
-            ]);
+                    'fantasy_teams.id as team_id',
+                    'fantasy_teams.name as team_name',
+                    DB::raw('MAX(fantasy_teams.badge_config) as badge_config'),
+                    'fantasy_teams.patrimony',
+                    'users.name as owner_name',
+                    DB::raw('COALESCE(SUM(lineups.total_points), 0) as points'),
+                ]);
     }
 
     if ($sort === 'patrimony') {

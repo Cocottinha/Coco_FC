@@ -118,7 +118,106 @@ class LineupController extends Controller
             'lineup' => $lineup,
         ]);
     }
+   public function roundSummary(Request $request, \App\Models\Round $round): \Illuminate\Http\JsonResponse
+{
+    $user = $request->user();
+    $teamId = $request->integer('fantasy_team_id')
+        ?: ($user->fantasyTeam?->id ?? $user->team?->id ?? \App\Models\FantasyTeam::where('user_id', $user->id)->value('id'));
 
+    $lineup = \App\Models\Lineup::with([
+        'fantasyTeam',
+        'players.club',
+    ])
+        ->where('round_id', $round->id)
+        ->where('fantasy_team_id', $teamId)
+        ->first();
+
+    if (! $lineup) {
+        return response()->json([
+            'message' => "Nenhuma escalação encontrada para a {$round->name}.",
+        ], 404);
+    }
+
+    $playerIds = $lineup->players->pluck('id');
+
+    $statsByPlayer = \App\Models\PlayerRoundStat::where('round_id', $round->id)
+        ->whereIn('player_id', $playerIds)
+        ->get()
+        ->keyBy('player_id');
+
+    $formatPlayer = function ($player) use ($statsByPlayer, $lineup) {
+        $stat = $statsByPlayer->get($player->id);
+        $isCaptain = ((int) $lineup->captain_player_id === (int) $player->id)
+            || (bool) ($player->pivot->is_captain ?? false);
+        $isStarter = (bool) ($player->pivot->is_starter ?? true);
+        $basePoints = (float) ($stat->points ?? 0);
+        $finalPoints = $isCaptain ? round($basePoints * 1.5, 2) : $basePoints;
+
+        return [
+            'id' => $player->id,
+            'name' => $player->name,
+            'position' => $player->position instanceof \BackedEnum ? $player->position->value : $player->position,
+            'club' => $player->club?->short_name ?? '---',
+            'club_badge' => $player->club?->badge_url,
+            'is_starter' => $isStarter,
+            'is_captain' => $isCaptain,
+            'substituted_in' => (bool) ($player->pivot->substituted_in ?? false),
+            'substituted_out' => (bool) ($player->pivot->substituted_out ?? false),
+            'played' => (bool) ($stat->played ?? false),
+            'base_points' => $basePoints,
+            'final_points' => $finalPoints,
+            'scouts' => $stat->scouts ?? [],
+        ];
+    };
+
+    $allFormatted = $lineup->players->map($formatPlayer);
+
+    $starters = $allFormatted->where('is_starter', true)->values();
+    $reserves = $allFormatted->where('is_starter', false)->values();
+
+    return response()->json([
+        'round' => [
+            'id' => $round->id,
+            'number' => $round->number,
+            'name' => $round->name,
+            'status' => $round->status instanceof \BackedEnum ? $round->status->value : $round->status,
+        ],
+        'team' => $lineup->fantasyTeam,
+        'formation' => $lineup->formation,
+        'total_points' => (float) ($lineup->total_points ?? $starters->sum('final_points')),
+        'starters' => $starters,
+        'reserves' => $reserves,
+    ]);
+}
+public function latestPlayedSummary(Request $request): \Illuminate\Http\JsonResponse
+{
+    $user = $request->user();
+    $teamId = $request->integer('fantasy_team_id')
+        ?: ($user->fantasyTeam?->id ?? $user->team?->id ?? \App\Models\FantasyTeam::where('user_id', $user->id)->value('id'));
+
+    $roundIdsWithLineup = \App\Models\Lineup::where('fantasy_team_id', $teamId)->pluck('round_id');
+
+    // 1. Prioriza a última rodada encerrada ou em andamento em que o time escalou
+    $round = \App\Models\Round::whereIn('status', ['encerrada', 'em_andamento'])
+        ->whereIn('id', $roundIdsWithLineup)
+        ->orderByDesc('number')
+        ->first();
+
+    // 2. Fallback: se a rodada ainda estiver aberta (ex: teste), pega a última rodada em que o time escalou
+    if (! $round && $roundIdsWithLineup->isNotEmpty()) {
+        $round = \App\Models\Round::whereIn('id', $roundIdsWithLineup)
+            ->orderByDesc('number')
+            ->first();
+    }
+
+    if (! $round) {
+        return response()->json([
+            'message' => 'Nenhuma escalação encontrada para exibir resumo.',
+        ], 404);
+    }
+
+    return $this->roundSummary($request, $round);
+}
     public function store(StoreLineupRequest $request): JsonResponse
     {
         $team = $this->resolveTeam($request);

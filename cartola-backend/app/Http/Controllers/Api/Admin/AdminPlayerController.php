@@ -24,7 +24,7 @@ class AdminPlayerController extends Controller
 
         return response()->json(['players' => $players]);
     }
-
+    
     public function bulkUpdateStatus(Request $request): JsonResponse
     {
         $validated = $request->validate([

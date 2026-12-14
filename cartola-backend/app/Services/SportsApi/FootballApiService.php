@@ -83,17 +83,20 @@ class FootballApiService
                     $existing->update([
                         'club_id' => $club->id,
                         'name' => $p['name'],
+                        'is_available_market' => true,
                     ]);
                 } else {
-                    Player::create([
-                        'external_id' => $p['id'],
-                        'club_id' => $club->id,
-                        'name' => $p['name'],
-                        'position' => $this->mapPosition($p['position'] ?? 'Midfielder'),
-                        'price' => 6.00,
-                        'status' => PlayerStatus::NULO,
-                        'is_available_market' => false,
-                    ]);
+                    Player::updateOrCreate(
+                        ['external_id' => $p['id']],
+                        [
+                            'club_id' => $club->id,
+                            'name' => $p['name'],
+                            'position' => $this->mapPosition($p['position'] ?? 'Midfielder'),
+                            'price' => 6.00,
+                            'status' => PlayerStatus::PROVAVEL,
+                            'is_available_market' => true,
+                        ]
+                    );
                 }
 
                 $playersCount++;
@@ -113,17 +116,20 @@ class FootballApiService
                     $existingCoach->update([
                         'club_id' => $club->id,
                         'name' => $coachResponse['name'],
+                        'is_available_market' => true,
                     ]);
                 } else {
-                    Player::create([
-                        'external_id' => $coachResponse['id'],
-                        'club_id' => $club->id,
-                        'name' => $coachResponse['name'],
-                        'position' => PlayerPosition::TEC,
-                        'price' => 8.00,
-                        'status' => PlayerStatus::NULO,
-                        'is_available_market' => false,
-                    ]);
+                    Player::updateOrCreate(
+                        ['external_id' => $coachResponse['id']],
+                        [
+                            'club_id' => $club->id,
+                            'name' => $coachResponse['name'],
+                            'position' => PlayerPosition::TEC,
+                            'price' => 8.00,
+                            'status' => PlayerStatus::PROVAVEL,
+                            'is_available_market' => true,
+                        ]
+                    );
                 }
 
                 $playersCount++;
@@ -245,6 +251,7 @@ class FootballApiService
         ->get()
         ->keyBy('external_id');
 
+
     $processed = 0;
 
     foreach ($fixtureData['players'] ?? [] as $teamBlock) {
@@ -288,7 +295,6 @@ class FootballApiService
 
     return $processed;
 }
-
     /**
      * Converte o payload de estatísticas da API-Football para os códigos do config/fantasy.php.
      */

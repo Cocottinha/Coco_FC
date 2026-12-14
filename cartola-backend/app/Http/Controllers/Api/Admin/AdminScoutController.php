@@ -4,23 +4,23 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Player;
-use App\Models\PlayerRoundStat;
 use App\Models\Round;
 use App\Services\Scoring\ScoutCalculatorService;
+use App\Services\Scoring\ValuationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AdminScoutController extends Controller
 {
     public function __construct(
-        private readonly ScoutCalculatorService $calculator
+        private readonly ScoutCalculatorService $calculator,
+        private readonly ValuationService $valuation
     ) {}
 
-    /**
-     * Lista os jogadores disponíveis e seus scouts atuais na rodada.
-     */
-    public function index(Round $round): JsonResponse
+    public function index(Request $request, ?int $roundId = null): JsonResponse
     {
+        $round = $this->resolveRound($roundId ?? $request->integer('round_id'));
+
         $players = Player::with([
             'club:id,name,short_name',
             'roundStats' => fn ($q) => $q->where('round_id', $round->id),
@@ -51,32 +51,46 @@ class AdminScoutController extends Controller
         ]);
     }
 
-    /**
-     * Salva ou corrige manualmente os scouts de um jogador na rodada.
-     */
-    public function store(Request $request, Round $round): JsonResponse
+    public function store(Request $request, ?int $roundId = null): JsonResponse
     {
         $validated = $request->validate([
             'player_id' => ['required', 'integer', 'exists:players,id'],
+            'round_id' => ['nullable', 'integer', 'exists:rounds,id'],
             'played' => ['required', 'boolean'],
             'match_id' => ['nullable', 'integer', 'exists:matches,id'],
             'scouts' => ['required', 'array'],
             'scouts.*' => ['integer', 'min:0', 'max:50'],
         ]);
 
+        $round = $this->resolveRound($roundId ?? ($validated['round_id'] ?? null));
         $player = Player::findOrFail($validated['player_id']);
 
         $stat = $this->calculator->recordPlayerStats(
             player: $player,
-            roundId: $round->id,
+            roundId: (int) $round->id,
             scouts: $validated['scouts'],
             played: $validated['played'],
             matchId: $validated['match_id'] ?? null
         );
 
+        // Se a rodada já estiver encerrada, recalcula automaticamente o preço (C$) do atleta e o patrimônio dos times
+        $this->valuation->recalculateSinglePlayerValuation($round, $player->fresh());
+
         return response()->json([
-            'message' => "Scouts de {$player->name} salvos ({$stat->points} pts). Rankings recalculados.",
+            'message' => "Scouts de {$player->name} salvos ({$stat->points} pts). Pontuação e valorização atualizadas.",
             'stat' => $stat,
         ]);
+    }
+
+    private function resolveRound(?int $roundId): Round
+    {
+        if ($roundId) {
+            return Round::findOrFail($roundId);
+        }
+
+        return Round::whereIn('status', ['em_andamento', 'aberta'])
+            ->orderBy('number')
+            ->first()
+            ?? Round::orderBy('number')->firstOrFail();
     }
 }

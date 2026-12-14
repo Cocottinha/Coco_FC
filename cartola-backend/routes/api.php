@@ -29,6 +29,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::patch('/team/badge', [\App\Http\Controllers\Api\FantasyTeamController::class, 'updateBadge']);
     // Escalação do Usuário
+    // Permite ver o resumo do próprio time ou de qualquer time da liga em uma rodada
+    Route::get('/rounds/latest-played/summary', [LineupController::class, 'latestPlayedSummary']);
+    Route::get('/rounds/{round}/summary', [LineupController::class, 'roundSummary']);
     Route::get('/lineup/current', [LineupController::class, 'current']);
     Route::post('/lineup', [LineupController::class, 'store']);
     Route::get('/lineup/history', [LineupController::class, 'history']);
@@ -50,7 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/players', [AdminPlayerController::class, 'index']);
         Route::post('/players/bulk-status', [AdminPlayerController::class, 'bulkUpdateStatus']);
         Route::patch('/players/{player}', [AdminPlayerController::class, 'update']);
-
+        Route::patch('/players/{player}/position', [AdminPlayerController::class, 'updatePosition']);
         Route::get('/rounds/{round}/scouts', [AdminScoutController::class, 'index']);
         Route::post('/rounds/{round}/scouts', [AdminScoutController::class, 'store']);
         Route::post('/scouts', [AdminScoutController::class, 'store']);
