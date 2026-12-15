@@ -34,5 +34,9 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+    'goal_api' => [
+    'base_url' => env('GOAL_API_BASE_URL', 'https://api.goal-api.com/v1'),
+    'key' => env('GOAL_API_KEY'),
+],
 
 ];
