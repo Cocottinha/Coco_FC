@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import api from '@/services/api'
 import {
   Users,
@@ -27,6 +27,21 @@ const feedback = ref({ type: '', text: '' })
 const clubs = ref([])
 const players = ref([])
 const rounds = ref([])
+
+const now = ref(Date.now())
+let clockTimer = null
+
+function isPastCloseTime(round) {
+  if (!round?.market_closes_at) return false
+  return now.value >= new Date(round.market_closes_at).getTime()
+}
+
+function getEffectiveStatus(round) {
+  if (round.status === 'aberta' && isPastCloseTime(round)) {
+    return 'em_andamento'
+  }
+  return round.status
+}
 
 // Aba 1: Filtros e Seleção em Lote
 const playerFilters = ref({
@@ -275,7 +290,17 @@ async function triggerSync(endpoint) {
   }
 }
 
-onMounted(loadAdminData)
+onMounted(() => {
+  loadAdminData()
+  clockTimer = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+})
+
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer)
+})
+
 </script>
 
 <template>
@@ -660,7 +685,7 @@ onMounted(loadAdminData)
                   }"
                   class="px-2.5 py-1 rounded-full text-xs font-semibold uppercase"
                 >
-                  {{ round.status }}
+                  {{ getEffectiveStatus(round) === 'em_andamento' ? 'em_andamento' : getEffectiveStatus(round) }}
                 </span>
               </td>
               <td class="p-4 text-right space-x-2">

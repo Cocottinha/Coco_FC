@@ -1,9 +1,9 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { Shield, Trophy, Users, Settings, LogOut, Coins, Pencil } from 'lucide-vue-next'
+import { Shield, Users, Settings, LogOut, Coins, Pencil } from 'lucide-vue-next'
 import TeamBadge from '@/components/TeamBadge.vue'
-
+import CocoLogo from '@/components/CocoLogo.vue'
 const emit = defineEmits(['open-badge-modal'])
 
 const auth = useAuthStore()
@@ -27,7 +27,7 @@ async function handleLogout() {
           to="/"
           class="flex items-center gap-1.5 sm:gap-2 font-bold text-base sm:text-lg text-emerald-400 shrink-0"
         >
-          <Trophy class="w-5 h-5 sm:w-6 sm:h-6" />
+          <CocoLogo class="w-8 h-6 sm:w-9 sm:h-7" />
           <span class="hidden xs:inline sm:inline">CocoFC</span>
         </RouterLink>
 

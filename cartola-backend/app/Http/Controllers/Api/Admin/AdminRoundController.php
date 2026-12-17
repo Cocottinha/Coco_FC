@@ -18,6 +18,11 @@ class AdminRoundController extends Controller
 
     public function index(): JsonResponse
     {
+        // Fecha automaticamente no banco qualquer rodada aberta cujo horário já venceu
+        Round::where('status', RoundStatus::ABERTA)
+            ->where('market_closes_at', '<=', now())
+            ->update(['status' => RoundStatus::EM_ANDAMENTO]);
+
         return response()->json([
             'rounds' => Round::orderByDesc('number')->get(),
         ]);

@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { Trophy } from 'lucide-vue-next'
+import CocoLogo from '@/components/CocoLogo.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -13,8 +13,8 @@ const errorMsg = ref('')
 
 const form = ref({
   name: '',
-  email: 'lucas@cocofc.com',
-  password: 'password123',
+  email: '',
+  password: '',
   password_confirmation: '',
   team_name: '',
 })
@@ -50,10 +50,8 @@ async function submit() {
   <div class="min-h-screen flex items-center justify-center px-4">
     <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
       <div class="flex flex-col items-center mb-6">
-        <div class="w-12 h-12 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-3">
-          <Trophy class="w-7 h-7" />
-        </div>
-        <h1 class="text-2xl font-bold">CocoFC Fantasy</h1>
+        <CocoLogo :size="96" />
+        <h1 class="text-2xl font-bold text-emerald-400">CocoFC</h1>
         <p class="text-sm text-slate-400">Escale seu time e dispute ligas da Série A</p>
       </div>
 

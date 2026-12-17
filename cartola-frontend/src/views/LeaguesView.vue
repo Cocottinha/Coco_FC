@@ -190,15 +190,26 @@ async function joinPublicLeague(league) {
     }
 }
 
-function copyInviteCode(code) {
-    if (!code) return
-    navigator.clipboard.writeText(code)
-    copiedCode.value = true
-    setTimeout(() => {
-        copiedCode.value = false
-    }, 2000)
+async function copyInviteCode(code) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(code)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = code
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.focus()
+      textarea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textarea)
+    }
+    // mantém seu toast/alerta de "Código copiado!" aqui
+  } catch (err) {
+    console.error('Erro ao copiar código:', err)
+  }
 }
-
 onMounted(loadLeaguesData)
 </script>
 
